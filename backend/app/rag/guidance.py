@@ -102,7 +102,7 @@ def get_guidance(redacted_text: str, indicators: list[dict]) -> dict | None:
             "sources": sources
         }
 
-        api_key = os.getenv("OPENAI_API_KEY")
+        api_key = os.getenv("OPENAI_API_KEY") or os.getenv("LLM_API_KEY")
 
         # Knowledge-based fallback when the LLM is unavailable.
         if not api_key:
