@@ -1,23 +1,15 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, Link2, LoaderCircle, ShieldAlert } from "lucide-react";
-
-type AnalysisResult = {
-  risk_level: "LOW" | "MEDIUM" | "HIGH";
-  indicators: { code: string; severity: "critical" | "medium"; reason: string; evidence: string }[];
-  explanation: string;
-  actions: string[];
-  sources: { title: string; url: string }[];
-  disclaimer: string;
-};
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+import { Link2, LoaderCircle } from "lucide-react";
+import { analyze } from "../api/analyze";
+import type { AnalyzeResponse } from "../api/analyze";
+import AnalysisResult from "../components/AnalysisResult";
 
 function URLScanner() {
   const [url, setUrl] = useState("");
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -36,13 +28,7 @@ function URLScanner() {
 
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE}/api/analyze`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: message.trim() ? "message" : "url", content: message.trim() ? `${message.trim()}\n${parsed.href}` : parsed.href }),
-      });
-      if (!response.ok) throw new Error(`The scanner returned an error (${response.status}). Try again later.`);
-      setResult(await response.json() as AnalysisResult);
+      setResult(await analyze(message.trim() ? "message" : "url", message.trim() ? `${message.trim()}\n${parsed.href}` : parsed.href));
     } catch (cause) {
       setError(cause instanceof TypeError
         ? "Could not reach the ScamShield service. Check your connection and try again."
@@ -51,12 +37,6 @@ function URLScanner() {
       setLoading(false);
     }
   }
-
-  const riskStyle = result?.risk_level === "HIGH"
-    ? "border-rose-500/40 bg-rose-500/10 text-rose-300"
-    : result?.risk_level === "MEDIUM"
-      ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
-      : "border-cyan-400/30 bg-cyan-400/10 text-cyan-200";
 
   return (
     <div className="max-w-4xl">
@@ -105,35 +85,7 @@ function URLScanner() {
       </div>
 
       {error && <div role="alert" className="mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-rose-200">{error}</div>}
-
-      {result && <section aria-live="polite" className={`mt-6 rounded-2xl border p-6 ${riskStyle}`}>
-        <div className="flex items-center gap-3">
-          {result.risk_level === "LOW" ? <CheckCircle2 size={25} /> : <ShieldAlert size={25} />}
-          <div>
-            <p className="text-xs uppercase tracking-widest opacity-75">Automated check</p>
-            <h2 className="text-2xl font-bold">{result.risk_level} risk indicators</h2>
-          </div>
-        </div>
-        <p className="mt-4 text-sm text-white/90">{result.explanation}</p>
-        {result.indicators.length > 0 ? <ul className="mt-5 space-y-3">
-          {result.indicators.map((item, index) => <li key={`${item.code}-${index}`} className="rounded-xl bg-black/20 p-4">
-            <div className="flex gap-2 items-start"><AlertTriangle size={18} className="mt-0.5 shrink-0" /><div>
-              <p className="font-semibold">{item.code.replaceAll("_", " ")}</p>
-              <p className="text-sm mt-1 text-white/80">{item.reason}</p>
-              {item.evidence && <p className="text-xs mt-2 break-all opacity-70">Found in: {item.evidence}</p>}
-            </div></div>
-          </li>)}
-        </ul> : <p className="mt-4 rounded-xl bg-black/20 p-4 text-sm">No warning signs were detected by these checks. This does not verify the site is safe.</p>}
-        {result.actions.length > 0 && <div className="mt-5">
-          <h3 className="font-semibold">What to do</h3>
-          <ul className="mt-2 list-disc pl-5 space-y-1 text-sm">{result.actions.map((action, index) => <li key={index}>{action}</li>)}</ul>
-        </div>}
-        {result.sources.length > 0 && <div className="mt-5">
-          <h3 className="font-semibold">Sources</h3>
-          <ul className="mt-2 space-y-1 text-sm">{result.sources.map((source) => <li key={source.url}><a className="underline" href={source.url} target="_blank" rel="noreferrer">{source.title}</a></li>)}</ul>
-        </div>}
-        <p className="mt-5 text-xs opacity-75">{result.disclaimer}</p>
-      </section>}
+      {result && <AnalysisResult result={result} />}
     </div>
   );
 }
