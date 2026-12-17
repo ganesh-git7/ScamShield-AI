@@ -1,0 +1,22 @@
+
+message,label
+"Congratulations! You won a free prize. Click here.",scam
+"Your bank account is blocked. Verify your password.",scam
+"Claim your free reward immediately.",scam
+"Send your OTP to receive cashback.",scam
+"You have won a lottery. Pay processing fees.",scam
+"Your electricity connection will be disconnected. Pay now.",scam
+"Your package delivery is delayed.",legitimate
+"Your appointment is confirmed for tomorrow.",legitimate
+"Thank you for using our service.",legitimate
+"Your monthly electricity bill is ready.",legitimate
+"Your meeting is scheduled for Monday.",legitimate
+"Your payment was received successfully.",legitimate
+"Your order has been shipped.",legitimate
+"Your class starts at 9 AM tomorrow.",legitimate
+"Your bank statement is available.",legitimate
+"Congratulations! You have been selected for a job. Pay registration fees.",scam
+"Click this link to claim your free gift.",scam
+"Your account needs urgent verification. Share your PIN.",scam
+"Your subscription renewal is successful.",legitimate
+"Your appointment reminder is scheduled for 10 AM.",legitimate
