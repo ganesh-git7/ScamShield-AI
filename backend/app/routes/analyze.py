@@ -1,7 +1,7 @@
 import logging
 import re
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from app.detection.rules import analyze_rules
 from app.ml.model import predict
@@ -36,6 +36,17 @@ def risk_level(indicators: list[dict], flagged: bool) -> str:
 
 @router.post("/analyze", response_model=AnalyzeResponse)
 def analyze(req: AnalyzeRequest):
+    if req.type == "url":
+        candidate = req.content.strip()
+        parsed = candidate if "://" in candidate else f"https://{candidate}"
+        try:
+            from urllib.parse import urlsplit
+            parts = urlsplit(parsed)
+            if parts.scheme not in {"http", "https"} or not parts.hostname or "." not in parts.hostname:
+                raise ValueError("invalid host")
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Enter a valid website link.") from None
+
     indicators = analyze_rules(req.content, req.type)
 
     prediction = None
