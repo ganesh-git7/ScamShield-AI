@@ -10,11 +10,18 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 android {
     namespace = "com.ganeshgit7.scamshield"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId "com.ganeshgit7.scamshield"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"
+        def analyzeApiUrl = (System.getenv('VITE_API_URL') ?: 'https://scamshield-ai-5mxl.onrender.com')
+            .replace('\\', '\\\\')
+            .replace('"', '\\"')
+        buildConfigField 'String', 'ANALYZE_API_URL', '"' + analyzeApiUrl + '"'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -10,9 +10,47 @@ import {
   KeyRound,
   CheckCircle2,
   Info,
+  BellRing,
 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { ScamAlert } from "../native/scamAlert";
+import type { ScamAlertState } from "../native/scamAlert";
 
 function SafetyCenter() {
+  const [alertState, setAlertState] = useState<ScamAlertState | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [alertError, setAlertError] = useState("");
+  const [alertBusy, setAlertBusy] = useState(false);
+  const isNative = Capacitor.isNativePlatform();
+
+  const refreshAlertState = useCallback(async () => {
+    if (!isNative) return;
+    try { setAlertState(await ScamAlert.getState()); } catch { setAlertError("Could not read the Android alert settings. Reopen the app and try again."); }
+  }, [isNative]);
+
+  useEffect(() => {
+    void refreshAlertState();
+    const onResume = () => { if (document.visibilityState === "visible") void refreshAlertState(); };
+    window.addEventListener("focus", onResume);
+    document.addEventListener("visibilitychange", onResume);
+    return () => { window.removeEventListener("focus", onResume); document.removeEventListener("visibilitychange", onResume); };
+  }, [refreshAlertState]);
+
+  async function enableAlerts() {
+    setAlertBusy(true); setAlertError("");
+    try { setAlertState(await ScamAlert.enableAlerts()); setConsentOpen(false); }
+    catch (error) { setAlertError(error instanceof Error ? error.message : "Could not enable scam alerts."); }
+    finally { setAlertBusy(false); }
+  }
+
+  async function disableAlerts() {
+    setAlertBusy(true); setAlertError("");
+    try { setAlertState(await ScamAlert.disableAlerts()); }
+    catch (error) { setAlertError(error instanceof Error ? error.message : "Could not turn off scam alerts."); }
+    finally { setAlertBusy(false); }
+  }
+
   return (
     <div className="max-w-6xl">
       <p className="text-cyan-400 text-xs font-semibold tracking-widest">
@@ -40,6 +78,28 @@ function SafetyCenter() {
           payment requests and unexpected messages before taking action.
         </p>
       </div>
+
+      {isNative && <section className="mt-6 rounded-2xl border border-violet-400/25 bg-violet-400/5 p-6" aria-labelledby="automatic-alerts-title">
+        <div className="flex items-center gap-3"><BellRing className="text-violet-300" size={25} /><h2 id="automatic-alerts-title" className="text-xl font-semibold">Automatic scam alerts</h2></div>
+        <p className="mt-3 text-sm leading-relaxed text-slate-300">Off until you enable it. Android’s notification-access permission can deliver notification events to this service; ScamShield checks the source app first and only extracts text from WhatsApp and your phone’s selected default SMS app. It ignores text without a link or payment/account terms, masks email addresses as <code>[email]</code> and long numbers outside links as <code>000000</code>, and sends the remaining text (including any link) to the ScamShield analysis API. The message is not saved or logged by this app. High-risk results create a “Possible scam” alert.</p>
+        <p className="mt-3 text-xs text-slate-400">Android will ask separately for permission to show alerts and for notification access. You can turn monitoring off here at any time.</p>
+        {isNative && <div className="mt-4 flex flex-wrap items-center gap-3">
+          {alertState?.enabled
+            ? <button type="button" disabled={alertBusy} onClick={() => void disableAlerts()} className="rounded-xl border border-rose-400/30 px-4 py-2 text-sm text-rose-200 disabled:opacity-50">Turn alerts off</button>
+            : <button type="button" disabled={alertBusy} onClick={() => setConsentOpen(true)} className="rounded-xl bg-violet-300 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50">{alertBusy ? "Updating…" : "Review and enable"}</button>}
+          {alertState?.enabled && !alertState.accessGranted && <button type="button" disabled={alertBusy} onClick={() => void enableAlerts()} className="rounded-xl bg-violet-300 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50">{alertBusy ? "Opening…" : "Open notification access settings"}</button>}
+          {alertState?.enabled && <span className="text-sm text-slate-300">{alertState.accessGranted ? "Monitoring is on" : "Enabled in ScamShield; Android notification access is still needed"}</span>}
+          {alertState?.accessGranted && !alertState.enabled && <span className="text-sm text-slate-400">Android access is granted, but monitoring is off.</span>}
+        </div>}
+        {alertError && <p role="alert" className="mt-3 text-sm text-rose-300">{alertError}</p>}
+        {consentOpen && <div role="dialog" aria-modal="true" aria-labelledby="alerts-consent-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#101827] p-6 shadow-2xl">
+            <h3 id="alerts-consent-title" className="text-xl font-semibold">Enable automatic scam alerts?</h3>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">Android’s notification-access permission can deliver notification events to ScamShield. The app checks the source and extracts text only from WhatsApp and your default SMS app. It sends only text with a link or payment/account terms; emails and long numbers outside links are masked, while link text stays intact. It does not save or log message text. Android will next ask for notification permission and notification access; you can deny or revoke them at any time.</p>
+            <div className="mt-5 flex justify-end gap-3"><button type="button" onClick={() => setConsentOpen(false)} className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button><button type="button" disabled={alertBusy} onClick={() => void enableAlerts()} className="rounded-xl bg-violet-300 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50">{alertBusy ? "Opening…" : "Continue to Android settings"}</button></div>
+          </div>
+        </div>}
+      </section>}
 
       {/* SAFETY TIPS */}
       <h2 className="text-xl font-semibold mt-10">
