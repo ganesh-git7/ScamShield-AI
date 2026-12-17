@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link2, LoaderCircle } from "lucide-react";
 import { analyze } from "../api/analyze";
@@ -13,9 +13,28 @@ function URLScanner() {
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const requestId = useRef(0);
+  const activeRequest = useRef<AbortController | null>(null);
+
+  function cancelActiveScan() {
+    requestId.current += 1;
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setLoading(false);
+  }
+
+  function clearScan() {
+    cancelActiveScan();
+    setUrl("");
+    setMessage("");
+    setResult(null);
+    setError("");
+  }
 
   async function scan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    cancelActiveScan();
+    const currentRequestId = requestId.current;
     setError("");
     setResult(null);
     let parsed: URL;
@@ -28,16 +47,23 @@ function URLScanner() {
     }
 
     setLoading(true);
+    const controller = new AbortController();
+    activeRequest.current = controller;
     try {
-      const analysis = await analyze(message.trim() ? "message" : "url", message.trim() ? `${message.trim()}\n${parsed.href}` : parsed.href);
+      const analysis = await analyze(message.trim() ? "message" : "url", message.trim() ? `${message.trim()}\n${parsed.href}` : parsed.href, controller.signal);
+      if (currentRequestId !== requestId.current) return;
       saveScan("url", analysis.risk_level);
       setResult(analysis);
     } catch (cause) {
+      if (currentRequestId !== requestId.current) return;
       setError(cause instanceof TypeError
         ? "Could not reach the ScamShield service. Check your connection and try again."
         : cause instanceof Error ? cause.message : "Could not scan this link. Try again.");
     } finally {
-      setLoading(false);
+      if (currentRequestId === requestId.current) {
+        activeRequest.current = null;
+        setLoading(false);
+      }
     }
   }
 
@@ -63,7 +89,7 @@ function URLScanner() {
             inputMode="url"
             autoComplete="url"
             value={url}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => { cancelActiveScan(); setUrl(event.target.value); setResult(null); setError(""); }}
             placeholder="https://example.com"
             maxLength={5000}
             required
@@ -73,16 +99,19 @@ function URLScanner() {
           <textarea
             id="message-context"
             value={message}
-            onChange={(event) => setMessage(event.target.value)}
+            onChange={(event) => { cancelActiveScan(); setMessage(event.target.value); setResult(null); setError(""); }}
             placeholder="Paste the SMS or message that sent you this link. This helps flag payment pressure and requests for sensitive details."
             maxLength={5000}
             rows={4}
             className="w-full bg-[#080D18] border border-slate-700 rounded-xl p-4 text-white outline-none focus:border-cyan-400 resize-y"
           />
-          <button type="submit" disabled={loading} className="mt-4 px-6 py-3 rounded-xl bg-cyan-400 text-slate-950 font-semibold disabled:opacity-60 inline-flex items-center gap-2">
-            {loading && <LoaderCircle size={18} className="animate-spin" />}
-            {loading ? "Checking link…" : "Check link"}
-          </button>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button type="submit" disabled={loading} className="px-6 py-3 rounded-xl bg-cyan-400 text-slate-950 font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+              {loading && <LoaderCircle size={18} className="animate-spin" />}
+              {loading ? "Checking link…" : "Check link"}
+            </button>
+            <button type="button" onClick={clearScan} className="px-6 py-3 rounded-xl border border-slate-700 text-slate-200 hover:bg-slate-800">Clear</button>
+          </div>
         </form>
         <p className="text-xs text-slate-500 mt-4">Scanning checks link patterns and message context. It cannot confirm that a site is safe.</p>
       </div>
