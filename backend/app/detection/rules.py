@@ -52,6 +52,12 @@ def analyze_rules(text: str, type: str) -> list[dict]:
         if host in SHORTENERS:
             indicators.append(_indicator("SHORTENED_URL", "medium", "A shortened link hides its final destination. Verify the destination independently before opening.", evidence))
 
+        if urlsplit(url if "://" in url else f"http://{url}").path.lower().endswith(".apk"):
+            indicators.append(_indicator("APK_DOWNLOAD", "critical", "This link downloads an Android app file. Do not install apps from links.", evidence))
+
+        labels = host.translate(str.maketrans("0134", "olea")).split(".")
+        if labels != host.split(".") and any(b in l for b in BRANDS for l in labels) and not any(b in host for b in BRANDS):
+            indicators.append(_indicator("LOOKALIKE_DIGITS", "critical", "The domain uses digits to imitate a brand name.", evidence))
         labels = host.split(".")
         for brand in BRANDS:
             if any(brand in label and label != brand for label in labels):
@@ -68,6 +74,14 @@ def analyze_rules(text: str, type: str) -> list[dict]:
             indicators.append(_indicator("NO_HTTPS", "medium", "The link does not use HTTPS. Do not enter sensitive or payment information on it.", evidence))
 
     if type == "message":
+        full_text = text
+        text = re.sub(r"\b(?:never|do not|don't)\s+(?:share|disclose|tell)\b[^.!?,;]*", " ", text, flags=re.IGNORECASE)
+        # An OTP merely being mentioned is not a request for it
+        if not re.search(r"\b(send|share|tell|forward|reply)\b", text, re.IGNORECASE):
+            text = re.sub(r"\b(?:\d{4,8} is your (?:otp|one.time password)|your (?:otp|one.time password)(?: for [\w ]+?)? is \d{4,8})\b", " ", text, flags=re.IGNORECASE)
+
+        if re.search(r"\b(anydesk|teamviewer|quicksupport|rustdesk)\b", full_text, re.IGNORECASE):
+            indicators.append(_indicator("REMOTE_ACCESS_APP", "critical", "Mentions a remote-access app. Scammers use these to control your phone. Do not install it for a caller or message.", full_text))
         if SENSITIVE_REQUEST.search(text):
             match = SENSITIVE_REQUEST.search(text)
             indicators.append(_indicator("SENSITIVE_INFO_REQUEST", "critical", "The message asks for an OTP, PIN, password, card detail, or banking information. Do not share these details.", match.group(0) if match else text))
