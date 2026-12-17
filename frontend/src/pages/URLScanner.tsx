@@ -5,6 +5,7 @@ import { Link2, LoaderCircle } from "lucide-react";
 import { analyze } from "../api/analyze";
 import type { AnalyzeResponse } from "../api/analyze";
 import AnalysisResult from "../components/AnalysisResult";
+import { saveScan } from "../api/history";
 
 function URLScanner() {
   const [url, setUrl] = useState("");
@@ -28,7 +29,9 @@ function URLScanner() {
 
     setLoading(true);
     try {
-      setResult(await analyze(message.trim() ? "message" : "url", message.trim() ? `${message.trim()}\n${parsed.href}` : parsed.href));
+      const analysis = await analyze(message.trim() ? "message" : "url", message.trim() ? `${message.trim()}\n${parsed.href}` : parsed.href);
+      saveScan("url", analysis.risk_level);
+      setResult(analysis);
     } catch (cause) {
       setError(cause instanceof TypeError
         ? "Could not reach the ScamShield service. Check your connection and try again."

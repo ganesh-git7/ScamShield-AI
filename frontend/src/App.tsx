@@ -16,7 +16,10 @@ import {
   ChevronRight,
   LockKeyhole,
   Activity,
+  Menu,
+  X,
 } from "lucide-react";
+import { useState } from "react";
 
 import {
   Routes,
@@ -27,6 +30,7 @@ import {
 
 // SIDEBAR
 function Sidebar() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuItems = [
     {
       name: "Dashboard",
@@ -56,8 +60,25 @@ function Sidebar() {
     },
   ];
 
+  const links = menuItems.map((item) => {
+    const Icon = item.icon;
+    return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) =>
+      `flex items-center gap-3 rounded-xl px-4 py-3 text-sm transition ${isActive ? "bg-cyan-400/10 text-cyan-400 border border-cyan-400/20" : "text-slate-400 hover:bg-slate-800 hover:text-white"}`
+    }><Icon size={19} />{item.name}</NavLink>;
+  });
+
   return (
-    <aside className="w-64 min-h-screen bg-[#0B1220] border-r border-slate-800 p-5 hidden md:flex flex-col">
+    <>
+    <div className="fixed inset-x-0 top-0 z-30 border-b border-slate-800 bg-[#0B1220] p-3 md:hidden">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 text-white"><ShieldCheck className="text-cyan-400" size={24} /><span className="font-bold">ScamShield</span></div>
+        <button type="button" aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(open => !open)} className="rounded-lg border border-slate-700 p-2 text-slate-200">
+          {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
+        </button>
+      </div>
+      {mobileMenuOpen && <nav aria-label="Main menu" className="mt-3 grid grid-cols-2 gap-2">{links}</nav>}
+    </div>
+    <aside className="hidden w-64 min-h-screen flex-col border-r border-slate-800 bg-[#0B1220] p-5 md:flex">
       <div className="flex items-center gap-3 mb-10">
         <div className="bg-cyan-400/10 p-2 rounded-xl">
           <ShieldCheck className="text-cyan-400" size={28} />
@@ -77,29 +98,7 @@ function Sidebar() {
         MAIN MENU
       </p>
 
-      <nav className="space-y-2">
-        {menuItems.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === "/"}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition ${
-                  isActive
-                    ? "bg-cyan-400/10 text-cyan-400 border border-cyan-400/20"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                }`
-              }
-            >
-              <Icon size={19} />
-              {item.name}
-            </NavLink>
-          );
-        })}
-      </nav>
+      <nav aria-label="Main menu" className="space-y-2">{links}</nav>
 
       <div className="mt-auto bg-[#101827] border border-slate-800 rounded-xl p-4">
         <div className="flex items-center gap-2 text-emerald-400">
@@ -115,6 +114,7 @@ function Sidebar() {
         </p>
       </div>
     </aside>
+    </>
   );
 }
 
@@ -257,7 +257,7 @@ function App() {
     <div className="min-h-screen bg-[#080D18] text-white flex">
       <Sidebar />
 
-      <main className="flex-1 min-w-0 p-5 md:p-9">
+      <main className="flex-1 min-w-0 p-5 pt-20 md:p-9">
         <Routes>
           <Route path="/" element={<Dashboard />} />
 

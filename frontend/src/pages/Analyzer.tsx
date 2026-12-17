@@ -4,6 +4,7 @@ import { AlertCircle, LoaderCircle, ScanSearch } from "lucide-react";
 import { analyze } from "../api/analyze";
 import type { AnalyzeResponse } from "../api/analyze";
 import AnalysisResult from "../components/AnalysisResult";
+import { saveScan } from "../api/history";
 
 export default function Analyzer() {
   const [content, setContent] = useState("");
@@ -14,7 +15,7 @@ export default function Analyzer() {
     event.preventDefault(); setError(""); setResult(null);
     if (content.trim().length < 10) { setError("Enter at least 10 characters to analyze."); return; }
     setLoading(true);
-    try { setResult(await analyze("message", content.trim())); }
+    try { const analysis = await analyze("message", content.trim()); saveScan("message", analysis.risk_level); setResult(analysis); }
     catch (e) { setError(e instanceof TypeError ? "Could not reach the ScamShield service. Check that the backend is running." : e instanceof Error ? e.message : "Could not analyze this message."); }
     finally { setLoading(false); }
   }

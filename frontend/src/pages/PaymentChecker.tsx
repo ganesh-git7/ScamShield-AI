@@ -4,6 +4,7 @@ import { AlertCircle, CreditCard, Loader2, LockKeyhole, Search } from "lucide-re
 import { analyze } from "../api/analyze";
 import type { AnalyzeResponse } from "../api/analyze";
 import AnalysisResult from "../components/AnalysisResult";
+import { saveScan } from "../api/history";
 
 export default function PaymentChecker() {
   const [paymentDetails, setPaymentDetails] = useState("");
@@ -16,7 +17,7 @@ export default function PaymentChecker() {
     const details = paymentDetails.trim();
     if (details.length < 10) { setError("Please enter at least 10 characters describing the payment request."); return; }
     setLoading(true);
-    try { setResult(await analyze("message", details)); }
+    try { const analysis = await analyze("message", details); saveScan("payment", analysis.risk_level); setResult(analysis); }
     catch (e) { setError(e instanceof TypeError ? "Could not reach the ScamShield service. Check that the backend is running." : e instanceof Error ? e.message : "Could not analyze this request."); }
     finally { setLoading(false); }
   }
