@@ -1,23 +1,61 @@
 
 import re
 
-def clean_text(text):
-    # Convert text to lowercase
-    text = text.lower()
 
-    # Remove URLs
-    text = re.sub(r'https?://\S+|www\.\S+', '', text)
+# Extract URLs from original message
+def extract_urls(text):
+    pattern = r'https?://[^\s<>"\']+|www\.[^\s<>"\']+'
 
-    # Remove special characters
-    text = re.sub(r'[^a-z0-9\s]', ' ', text)
+    urls = re.findall(pattern, text, flags=re.IGNORECASE)
+
+    # Remove common trailing punctuation
+    return [
+        url.rstrip(".,!?;:)")
+        for url in urls
+    ]
+
+
+# Preserve original message and URLs
+def preprocess_message(message):
+
+    original_text = message
+
+    urls = extract_urls(original_text)
+
+    # Replace URLs with a token for ML processing
+    ml_text = re.sub(
+        r'https?://[^\s<>"\']+|www\.[^\s<>"\']+',
+        ' URL ',
+        original_text,
+        flags=re.IGNORECASE
+    )
+
+    ml_text = ml_text.lower()
+
+    # Remove special characters but preserve words
+    ml_text = re.sub(r'[^a-z0-9\s]', ' ', ml_text)
 
     # Remove extra spaces
-    text = re.sub(r'\s+', ' ', text).strip()
+    ml_text = re.sub(r'\s+', ' ', ml_text).strip()
 
-    return text
+    return {
+        "original_text": original_text,
+        "urls": urls,
+        "ml_text": ml_text
+    }
+
+
+# Keep the existing function name for train.py compatibility
+def clean_text(text):
+    return preprocess_message(text)["ml_text"]
 
 
 if __name__ == "__main__":
+
     message = "Congratulations! Click https://example.com NOW!"
-    print("Original:", message)
-    print("Cleaned:", clean_text(message))
+
+    result = preprocess_message(message)
+
+    print("Original:", result["original_text"])
+    print("Extracted URLs:", result["urls"])
+    print("ML Text:", result["ml_text"])
